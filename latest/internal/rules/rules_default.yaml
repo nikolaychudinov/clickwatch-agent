@@ -1545,8 +1545,8 @@ rules:
         round(maxIf(v, m = 'LoadAverage15'), 2)                                 AS load_avg_15m,
         toUInt64(maxIf(v, m = 'ThreadingThreads'))                              AS threads_count,
         round(maxIf(v, m = 'ContextSwitchRate'), 1)                             AS context_switch_rate,
-        toUInt64(maxIf(v, m = 'CPUUserTime'))                                   AS cpu_user,
-        toUInt64(maxIf(v, m = 'CPUSystemTime'))                                 AS cpu_system
+        round(maxIf(v, m = 'CPUUserTime'), 2)                                   AS cpu_user,
+        round(maxIf(v, m = 'CPUSystemTime'), 2)                                 AS cpu_system
       FROM
       (
         SELECT metric AS m, value AS v
@@ -1572,7 +1572,7 @@ rules:
     notes: >-
       Вне чек-листа. Покрывает критичные метрики реестра ClickWatch №19-21, 29, 31,
       35-44 (крупнейший пробел 43-пунктового набора - нет CPU/RAM/load).
-      cpu_user/cpu_system - кумулятивные секунды; cpu_usage (rate) считает SaaS.
+      cpu_user/cpu_system - кумулятивные СЕКУНДЫ с десятыми (11.12: toUInt64 обнулял приросты idle-ноды и rate у витрины выходил нулём); cpu_usage (rate) считает SaaS.
       Пороги load_avg_1m поднять на многоядерных нодах; open_file_descriptors - без
       порога (лимит ОС хоста неизвестен), контроль деградации дашбордом.
 
