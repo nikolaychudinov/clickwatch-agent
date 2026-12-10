@@ -93,9 +93,9 @@ func fail(out *Out, st string, ce *chclient.Error) Out {
 
 // Run исполняет правило и формирует запись результата.
 // meta — снимок слоя-победителя на момент постановки задачи (аудит порогов).
-func Run(ctx context.Context, d Deps, r *rules.Rule, meta rules.Meta) Out {
+func Run(ctx context.Context, d Deps, r *rules.Rule, meta rules.Meta) (out Out) {
 	start := time.Now()
-	out := Out{
+	out = Out{
 		UID:      r.UID,
 		ID:       r.ID,
 		Interval: r.EffInterval.String(),
