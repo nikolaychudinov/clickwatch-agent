@@ -64,6 +64,14 @@ func (p *probeCache) Mode() string {
 	return p.mode
 }
 
+// Hostname — имя ноды, взятое из ClickHouse (hostName()) при успешном probe;
+// "" если CH ещё не отвечал — тогда инвентарь берёт резерв из конфига.
+func (p *probeCache) Hostname() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.hostname
+}
+
 func (p *probeCache) setDown(down bool, errStr string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -90,6 +98,7 @@ func (a *A) onProbeOK(ctx context.Context, p *chclient.Probe) {
 	a.probe.mu.Lock()
 	a.probe.ok = true
 	a.probe.ver = p.Version
+	a.probe.hostname = p.Hostname
 	a.probe.dbUnix = p.DBUnix
 	a.probe.nextBackoff = a.cfg.Behavior.CHProbeInterval.Duration
 	a.probe.mu.Unlock()
@@ -204,9 +213,23 @@ func (a *A) registerLoop(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if a.st.Get().ClientID == "" || first {
+		// регистрируемся, пока нет client_id; после появления — один раз
+		// пере-региструемся, когда probe впервые узнал (или сменил) имя ноды
+		// (оно приходит из hostName() — факт CH, а не из рук)
+		needReg := a.st.Get().ClientID == "" || first
+		if cur := a.probe.Hostname(); cur != "" {
+			if last, _ := a.lastRegHostname.Load().(string); last != cur {
+				needReg = true
+			}
+		}
+		if needReg {
 			cid, err := a.ing.Register(ctx, a.inventoryPayload())
 			if err == nil && cid != "" {
+				if cur := a.probe.Hostname(); cur != "" {
+					a.lastRegHostname.Store(cur)
+				} else if first {
+					a.lastRegHostname.Store("")
+				}
 				a.st.Mutate(func(d *state.Data) { d.ClientID = cid })
 				a.log.Info("зарегистрирован в SaaS", "client_id", cid)
 				a.flushHeld()
@@ -224,6 +247,9 @@ func (a *A) registerLoop(ctx context.Context) {
 }
 
 // inventoryPayload — payload регистрации (инвентарь ноды).
+// Имя ноды — факт из ClickHouse (hostName() при probe): конфиг перекрывается,
+// если CH ответил (ручное значение проверяется только как резерв, когда CH
+// недоступен и нечем подтвердить реальное имя).
 func (a *A) inventoryPayload() map[string]any {
 	ver := ""
 	if a.probe.online() {
@@ -239,13 +265,17 @@ func (a *A) inventoryPayload() map[string]any {
 	if mode == "" {
 		mode = "standalone"
 	}
+	node := a.cfg.Node
+	if h := a.probe.Hostname(); h != "" {
+		node.Hostname = h
+	}
 	return map[string]any{
 		"agent": map[string]any{
 			"agent_uuid":    a.st.Get().AgentUUID,
 			"agent_version": a.agentVer,
 			"tenant_id":     a.cfg.Identity.TenantID,
 		},
-		"node":        a.cfg.Node,
+		"node": node,
 		"clickhouse": map[string]any{
 			"version":          ver,
 			"cluster_names":    a.cfg.Clickhouse.ClusterNames,

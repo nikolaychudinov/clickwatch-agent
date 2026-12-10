@@ -38,18 +38,21 @@ type Identity struct {
 }
 
 // Node — статический инвентарь ноды.
+// json-теги обязательны: payload register сериализуется encoding/json,
+// без них поля уходят как «Hostname» и pydantic-модель коллектора их
+// молча отбрасывает (hostname пуст в metric_points — ноды без имён).
 type Node struct {
-	Hostname    string   `yaml:"hostname"`
-	FQDN        string   `yaml:"fqdn"`
-	PrimaryIP   string   `yaml:"primary_ip"`
-	IPAddresses []string `yaml:"ip_addresses"`
-	OSName      string   `yaml:"os_name"`
-	OSVersion   string   `yaml:"os_version"`
-	Kernel      string   `yaml:"kernel"`
-	CPUCores    int      `yaml:"cpu_cores"`
-	RAMBytes    int64    `yaml:"ram_bytes"`
-	DisksCount  int      `yaml:"disks_count"`
-	Timezone    string   `yaml:"timezone"`
+	Hostname    string   `yaml:"hostname"     json:"hostname"`
+	FQDN        string   `yaml:"fqdn"         json:"fqdn"`
+	PrimaryIP   string   `yaml:"primary_ip"   json:"primary_ip"`
+	IPAddresses []string `yaml:"ip_addresses" json:"ip_addresses"`
+	OSName      string   `yaml:"os_name"      json:"os_name"`
+	OSVersion   string   `yaml:"os_version"   json:"os_version"`
+	Kernel      string   `yaml:"kernel"       json:"kernel"`
+	CPUCores    int      `yaml:"cpu_cores"    json:"cpu_cores"`
+	RAMBytes    int64    `yaml:"ram_bytes"    json:"ram_bytes"`
+	DisksCount  int      `yaml:"disks_count"  json:"disks_count"`
+	Timezone    string   `yaml:"timezone"     json:"timezone"`
 }
 
 // Clickhouse — инвентарь конфигурации ClickHouse.

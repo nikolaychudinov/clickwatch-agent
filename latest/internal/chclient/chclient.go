@@ -166,12 +166,15 @@ func (c *Client) Query(ctx context.Context, sql string) ([]Row, error) {
 	return rows, nil
 }
 
-// Probe — версия, время сервера и расхождение часов в одном дешёвом запросе.
+// Probe — версия, время сервера, расхождение часов и имя ноды (hostName())
+// в одном дешёвом запросе. Hostname — корректное имя ноды из самих
+// ClickHouse: источник доверия — системные таблицы, а не конфиг.
 type Probe struct {
-	Version string
-	DBNow   string
-	TZ      string
-	DBUnix  int64
+	Version  string
+	Hostname string
+	DBNow    string
+	TZ       string
+	DBUnix   int64
 }
 
 func asString(v any) string {
@@ -183,10 +186,10 @@ func asString(v any) string {
 	}
 }
 
-// ProbeInfo — данные успешного probe-запроса.
+// Probe — данные успешного probe-запроса (см. Probe выше).
 func (c *Client) Probe(ctx context.Context) (*Probe, error) {
 	rows, err := c.Query(ctx,
-		"SELECT version() AS ver, now() AS srv_now, timezone() AS tz, toUnixTimestamp(now()) AS srv_unix")
+		"SELECT version() AS ver, now() AS srv_now, timezone() AS tz, toUnixTimestamp(now()) AS srv_unix, hostName() AS hostname")
 	if err != nil {
 		return nil, err
 	}
@@ -194,9 +197,10 @@ func (c *Client) Probe(ctx context.Context) (*Probe, error) {
 		return nil, &Error{Class: ErrSQL, Msg: "пустой ответ probe-запроса"}
 	}
 	p := &Probe{
-		Version: asString(rows[0]["ver"]),
-		DBNow:   asString(rows[0]["srv_now"]),
-		TZ:      asString(rows[0]["tz"]),
+		Version:  asString(rows[0]["ver"]),
+		Hostname: asString(rows[0]["hostname"]),
+		DBNow:    asString(rows[0]["srv_now"]),
+		TZ:       asString(rows[0]["tz"]),
 	}
 	switch t := rows[0]["srv_unix"].(type) {
 	case string:

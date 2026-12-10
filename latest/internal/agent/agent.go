@@ -37,6 +37,7 @@ type probeCache struct {
 	down        bool
 	downSince   time.Time
 	ver         string
+	hostname    string
 	mode        string
 	dbUnix      int64
 	probeError  string
@@ -96,6 +97,8 @@ type A struct {
 
 	heldMu       sync.Mutex
 	heldNoClient []map[string]any // результаты, удержанные до появления client_id
+
+	lastRegHostname atomic.Value // string: hostname, отправленный последним register
 
 	lastUnreachAlert atomic.Value // time.Time последней рассылки «CH недоступен»
 
